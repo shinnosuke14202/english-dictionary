@@ -1,42 +1,29 @@
 package com.example.dictionary
 
 import android.os.Bundle
-import androidx.appcompat.app.AppCompatActivity
-import androidx.fragment.app.Fragment
-import androidx.viewpager2.adapter.FragmentStateAdapter
-import com.example.dictionary.databinding.ActivityMainBinding
-import com.example.dictionary.features.bookmark.BookmarkFragment
-import com.example.dictionary.features.search.SearchFragment
-import com.example.dictionary.features.settings.SettingFragment
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
+import androidx.navigation.compose.rememberNavController
+import com.example.dictionary.ui.navigation.AppNavigation
+import com.example.dictionary.ui.theme.DictionaryTheme
 
-class MainActivity : AppCompatActivity() {
-
-    private lateinit var binding: ActivityMainBinding
-
-    private val fragments = listOf(
-        SearchFragment.newInstance(), BookmarkFragment.newInstance(), SettingFragment.newInstance()
-    )
-
+class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        binding = ActivityMainBinding.inflate(layoutInflater)
-        setContentView(binding.root)
-
-        val adapter = object : FragmentStateAdapter(this) {
-            override fun getItemCount(): Int = fragments.size
-            override fun createFragment(position: Int): Fragment = fragments[position]
-        }
-
-        binding.viewPager.adapter = adapter
-        binding.viewPager.isUserInputEnabled = false // disable swiping
-
-        binding.bnv.setOnItemSelectedListener {
-            when (it.itemId) {
-                R.id.itemHome -> binding.viewPager.setCurrentItem(0, false)
-                R.id.itemBookmark -> binding.viewPager.setCurrentItem(1, false)
-                R.id.itemSetting -> binding.viewPager.setCurrentItem(2, false)
+        enableEdgeToEdge()
+        setContent {
+            DictionaryTheme {
+                val navController = rememberNavController()
+                Surface(
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    AppNavigation(navController = navController)
+                }
             }
-            true
         }
     }
 }

@@ -7,4 +7,5 @@ class WordRepository(private val wordDao: WordDao) {
     fun getWordsByTitle(title: String) = wordDao.findWordByTitle(title)
     fun insertWord(word: Word) = wordDao.insertWord(word)
     fun deleteWord(word: Word) = wordDao.deleteWord(word.meaning)
+    fun deleteWordsByTitles(titles: List<String>) = wordDao.deleteWordsByTitles(titles)
 }

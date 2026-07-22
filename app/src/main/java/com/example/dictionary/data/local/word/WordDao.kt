@@ -19,4 +19,7 @@ interface WordDao {
 
     @Query("delete from word where meaning =:meaning")
     fun deleteWord(meaning: String)
+
+    @Query("DELETE FROM word WHERE title IN (:titles)")
+    fun deleteWordsByTitles(titles: List<String>)
 }

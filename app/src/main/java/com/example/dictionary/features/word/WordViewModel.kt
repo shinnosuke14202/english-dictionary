@@ -1,7 +1,6 @@
 package com.example.dictionary.features.word
 
 import android.util.Log
-import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.dictionary.data.local.word.WordRepository
@@ -9,8 +8,7 @@ import com.example.dictionary.model.Word
 import com.example.dictionary.network.DictionarySite
 import com.example.dictionary.utils.UiState
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -19,19 +17,21 @@ class WordViewModel(
     private val dictionarySite: DictionarySite
 ) : ViewModel() {
 
-    private val _wordsByTitle = MutableStateFlow<List<Word>>(emptyList())
-    val wordsByTitle: StateFlow<List<Word>> = _wordsByTitle
+    private val _wordUiState = MutableStateFlow<UiState<List<Word>>>(UiState.Success(emptyList()))
+    val wordUiState: StateFlow<UiState<List<Word>>> = _wordUiState.asStateFlow()
 
-    private val _allWords = MutableStateFlow<List<Word>>(emptyList())
-    val allWords: StateFlow<List<Word>> = _allWords
+    private val _suggestUiState = MutableStateFlow<UiState<List<String>>>(UiState.Success(emptyList()))
+    val suggestUiState: StateFlow<UiState<List<String>>> = _suggestUiState.asStateFlow()
 
-    private val _wordUiState = MutableLiveData<UiState<List<Word>>>(UiState.Loading)
-    val wordUiState get() = _wordUiState
+    private val _bookmarks = MutableStateFlow<List<Word>>(emptyList())
+    val bookmarks: StateFlow<List<Word>> = _bookmarks.asStateFlow()
 
-    private val _suggestUiState = MutableLiveData<UiState<List<String>>>(UiState.Loading)
-    val suggestUiState get() = _suggestUiState
+    init {
+        getAllWords()
+    }
 
     fun getWordMeaning(word: String) {
+        if (word.isBlank()) return
         _wordUiState.value = UiState.Loading
         viewModelScope.launch {
             try {
@@ -41,12 +41,15 @@ class WordViewModel(
                 _wordUiState.value = UiState.Success(results)
             } catch (e: Exception) {
                 _wordUiState.value = UiState.Error(e.message ?: "An error occurred!")
-
             }
         }
     }
 
     fun getWordSuggestion(word: String) {
+        if (word.isBlank()) {
+            _suggestUiState.value = UiState.Success(emptyList())
+            return
+        }
         viewModelScope.launch {
             try {
                 val results = withContext(Dispatchers.IO) {
@@ -59,51 +62,40 @@ class WordViewModel(
         }
     }
 
-    fun getWordsByTitle(title: String) {
+    fun clearSuggestions() {
+        _suggestUiState.value = UiState.Success(emptyList())
+    }
+
+    private fun getAllWords() {
         viewModelScope.launch(Dispatchers.IO) {
-            try {
-                repository.getWordsByTitle(title).collect {
-                    withContext(Dispatchers.Main) {
-                        _wordsByTitle.value = it
-                    }
-                }
-            } catch (e: Exception) {
-                Log.i("EXCEPTION", e.message ?: "Error occurred")
+            repository.getAllWords().collect {
+                _bookmarks.value = it
             }
         }
     }
 
-    fun getAllWords() {
+    fun toggleBookmark(word: Word) {
         viewModelScope.launch(Dispatchers.IO) {
-            try {
-                repository.getAllWords().collect {
-                    withContext(Dispatchers.Main) {
-                        _allWords.value = it
-                    }
-                }
-            } catch (e: Exception) {
-                Log.i("EXCEPTION", e.message ?: "Error occurred")
-            }
-        }
-    }
-
-    fun insertWord(word: Word) {
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                repository.insertWord(word)
-            } catch (e: Exception) {
-                Log.i("EXCEPTION", e.message ?: "Error occurred")
-            }
-        }
-    }
-
-    fun deleteWord(word: Word) {
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
+            val isBookmarked = _bookmarks.value.any { it.title == word.title }
+            if (isBookmarked) {
                 repository.deleteWord(word)
-            } catch (e: Exception) {
-                Log.i("EXCEPTION", e.message ?: "Error occurred")
+            } else {
+                repository.insertWord(word)
             }
         }
+    }
+
+    fun deleteWordsByTitles(titles: List<String>) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                repository.deleteWordsByTitles(titles)
+            } catch (e: Exception) {
+                // Log error
+            }
+        }
+    }
+
+    fun isBookmarked(wordTitle: String): Flow<Boolean> = bookmarks.map { list ->
+        list.any { it.title.equals(wordTitle, ignoreCase = true) }
     }
 }
