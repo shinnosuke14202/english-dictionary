@@ -39,7 +39,7 @@ fun HistoryScreen(navController: NavHostController) {
     val context = LocalContext.current
     val db = remember { AppDatabase.getInstance(context) }
     val flashcardRepository = remember { FlashcardRepository(db.flashcardDao()) }
-    val dictionarySite = remember { DictionarySite() }
+    val dictionarySite = remember { DictionarySite(context) }
     val flashcardViewModel: FlashcardViewModel = viewModel(
         factory = FlashcardViewModelFactory(flashcardRepository, dictionarySite)
     )

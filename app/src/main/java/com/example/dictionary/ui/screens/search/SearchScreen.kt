@@ -36,7 +36,7 @@ fun SearchScreen(navController: NavHostController) {
     val context = LocalContext.current
     val db = remember { AppDatabase.getInstance(context) }
     val wordRepository = remember { WordRepository(db.wordDao()) }
-    val dictionarySite = remember { DictionarySite() }
+    val dictionarySite = remember { DictionarySite(context) }
     val viewModel: WordViewModel = viewModel(
         factory = WordViewModelFactory(dictionarySite, wordRepository)
     )

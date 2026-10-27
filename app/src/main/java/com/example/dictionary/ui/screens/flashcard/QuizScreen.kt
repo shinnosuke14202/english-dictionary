@@ -30,7 +30,7 @@ fun QuizScreen(navController: NavHostController) {
     val context = LocalContext.current
     val db = remember { AppDatabase.getInstance(context) }
     val repository = remember { FlashcardRepository(db.flashcardDao()) }
-    val dictionarySite = remember { DictionarySite() }
+    val dictionarySite = remember { DictionarySite(context) }
     val viewModel: FlashcardViewModel = viewModel(
         factory = FlashcardViewModelFactory(repository, dictionarySite)
     )

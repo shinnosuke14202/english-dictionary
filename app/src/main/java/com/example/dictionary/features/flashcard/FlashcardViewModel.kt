@@ -28,6 +28,22 @@ class FlashcardViewModel(
     val dueCount: StateFlow<Int> = dueFlashcards.map { it.size }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
+    val newCount: StateFlow<Int> = _allFlashcards.map { list ->
+        list.count { it.repetitions == 0 }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
+    val learningCount: StateFlow<Int> = _allFlashcards.map { list ->
+        list.count { it.repetitions in 1..4 }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
+    val masteredCount: StateFlow<Int> = _allFlashcards.map { list ->
+        list.count { it.repetitions >= 5 }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
+    val masteryPercentage: StateFlow<Int> = _allFlashcards.map { list ->
+        if (list.isEmpty()) 0 else ((list.count { it.repetitions >= 5 }.toDouble() / list.size) * 100).toInt()
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
     private val _isProcessing = MutableStateFlow(false)
     val isProcessing: StateFlow<Boolean> = _isProcessing.asStateFlow()
 
@@ -96,20 +112,59 @@ class FlashcardViewModel(
         }
     }
 
+    fun removeFlashcardsByTitles(titles: List<String>) {
+        viewModelScope.launch {
+            repository.deleteFlashcardsByTitles(titles)
+        }
+    }
+
+    fun markAsMastered(flashcard: Flashcard) {
+        viewModelScope.launch {
+            val nextReviewCalendar = Calendar.getInstance()
+            nextReviewCalendar.add(Calendar.DAY_OF_YEAR, 30)
+            val updated = flashcard.copy(
+                repetitions = 5,
+                interval = 30,
+                nextReview = nextReviewCalendar.timeInMillis,
+                lastReview = System.currentTimeMillis()
+            )
+            repository.updateFlashcard(updated)
+        }
+    }
+
+    fun resetMastery(flashcard: Flashcard) {
+        viewModelScope.launch {
+            val updated = flashcard.copy(
+                repetitions = 0,
+                interval = 0,
+                easeFactor = 2.5,
+                nextReview = System.currentTimeMillis(),
+                lastReview = System.currentTimeMillis()
+            )
+            repository.updateFlashcard(updated)
+        }
+    }
+
     fun updateFlashcardMastery(flashcard: Flashcard, quality: Int) {
         viewModelScope.launch {
             val n = if (quality < 3) 0 else flashcard.repetitions + 1
             val ef = (flashcard.easeFactor + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02))).coerceAtLeast(1.3)
             
-            val i = when (n) {
-                0 -> 0
-                1 -> 1
-                2 -> 6
-                else -> Math.ceil(flashcard.interval * ef).toInt()
+            val i = when {
+                quality < 3 -> 0
+                n == 1 -> 1
+                n == 2 -> 3
+                n == 3 -> 6
+                else -> Math.ceil(flashcard.interval * ef).toInt().coerceAtLeast(1)
             }
 
             val nextReviewCalendar = Calendar.getInstance()
-            nextReviewCalendar.add(Calendar.DAY_OF_YEAR, i)
+            if (i == 0) {
+                // Review in 10 minutes for "Again"
+                nextReviewCalendar.add(Calendar.MINUTE, 10)
+            } else {
+                nextReviewCalendar.add(Calendar.DAY_OF_YEAR, i)
+            }
             
             val updatedCard = flashcard.copy(
                 repetitions = n,
@@ -120,6 +175,32 @@ class FlashcardViewModel(
             )
             
             repository.updateFlashcard(updatedCard)
+        }
+    }
+
+    fun getIntervalPreview(flashcard: Flashcard, quality: Int): String {
+        return when (quality) {
+            0 -> "<10m"
+            3 -> "1d"
+            4 -> {
+                val n = flashcard.repetitions + 1
+                val i = when (n) {
+                    1 -> 1
+                    2 -> 3
+                    else -> (flashcard.interval * flashcard.easeFactor).toInt().coerceAtLeast(2)
+                }
+                "${i}d"
+            }
+            5 -> {
+                val n = flashcard.repetitions + 1
+                val i = when (n) {
+                    1 -> 2
+                    2 -> 5
+                    else -> (flashcard.interval * flashcard.easeFactor * 1.3).toInt().coerceAtLeast(4)
+                }
+                "${i}d"
+            }
+            else -> "1d"
         }
     }
 

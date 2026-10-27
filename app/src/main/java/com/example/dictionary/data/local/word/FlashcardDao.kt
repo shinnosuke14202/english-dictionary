@@ -34,4 +34,7 @@ interface FlashcardDao {
 
     @Query("DELETE FROM flashcards WHERE word_title = :title")
     suspend fun deleteFlashcardByTitle(title: String)
+
+    @Query("DELETE FROM flashcards WHERE word_title IN (:titles)")
+    suspend fun deleteFlashcardsByTitles(titles: List<String>)
 }

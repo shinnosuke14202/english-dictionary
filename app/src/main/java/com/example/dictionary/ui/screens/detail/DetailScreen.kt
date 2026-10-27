@@ -42,7 +42,7 @@ fun DetailScreen(wordTitle: String, navController: NavHostController) {
     val db = remember { AppDatabase.getInstance(context) }
     
     val wordRepository = remember { WordRepository(db.wordDao()) }
-    val dictionarySite = remember { DictionarySite() }
+    val dictionarySite = remember { DictionarySite(context) }
     val wordViewModel: WordViewModel = viewModel(
         factory = WordViewModelFactory(dictionarySite, wordRepository)
     )
@@ -56,7 +56,17 @@ fun DetailScreen(wordTitle: String, navController: NavHostController) {
     val isBookmarked by wordViewModel.isBookmarked(wordTitle).collectAsState(initial = false)
     val isInFlashcards by flashcardViewModel.isWordInFlashcards(wordTitle).collectAsState(initial = false)
 
+    val settingsManager = remember { com.example.dictionary.data.preferences.SettingsManager(context) }
     val player = remember { ExoPlayer.Builder(context).build() }
+
+    LaunchedEffect(wordUiState) {
+        if (settingsManager.isAutoAddEnabled && wordUiState is UiState.Success) {
+            val word = (wordUiState as UiState.Success<List<com.example.dictionary.model.Word>>).data.firstOrNull()
+            if (word != null) {
+                flashcardViewModel.addWordToFlashcards(word)
+            }
+        }
+    }
 
     DisposableEffect(wordTitle) {
         wordViewModel.getWordMeaning(wordTitle)

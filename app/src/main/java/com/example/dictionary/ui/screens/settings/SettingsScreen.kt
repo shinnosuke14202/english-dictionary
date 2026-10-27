@@ -1,0 +1,336 @@
+package com.example.dictionary.ui.screens.settings
+
+import android.app.TimePickerDialog
+import android.content.Context
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AddAlert
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.navigation.NavHostController
+import com.example.dictionary.data.local.AppDatabase
+import com.example.dictionary.data.preferences.SettingsManager
+import com.example.dictionary.ui.components.AppCard
+import com.example.dictionary.utils.HISTORY_LIST
+import com.example.dictionary.utils.HISTORY_PREFS
+import com.example.dictionary.utils.NotificationHelper
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(navController: NavHostController) {
+    val context = LocalContext.current
+    val settingsManager = remember { SettingsManager(context) }
+
+    var isAutoAddEnabled by remember { mutableStateOf(settingsManager.isAutoAddEnabled) }
+    var isNotificationEnabled by remember { mutableStateOf(settingsManager.isDailyNotificationEnabled) }
+    var notificationHour by remember { mutableIntStateOf(settingsManager.notificationHour) }
+    var notificationMinute by remember { mutableIntStateOf(settingsManager.notificationMinute) }
+    var batchSize by remember { mutableIntStateOf(settingsManager.studyBatchSize) }
+
+    var showClearHistoryDialog by remember { mutableStateOf(false) }
+    var showResetProgressDialog by remember { mutableStateOf(false) }
+    var showBatchSizeMenu by remember { mutableStateOf(false) }
+
+    // Launcher for Android 13+ Notification Permission
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (isGranted) {
+            settingsManager.isDailyNotificationEnabled = true
+            isNotificationEnabled = true
+            NotificationHelper.scheduleDailyNotification(context, notificationHour, notificationMinute)
+        } else {
+            settingsManager.isDailyNotificationEnabled = false
+            isNotificationEnabled = false
+        }
+    }
+
+    if (showClearHistoryDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearHistoryDialog = false },
+            title = { Text("Clear Search History") },
+            text = { Text("Are you sure you want to remove all search history entries?") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val prefs = context.getSharedPreferences(HISTORY_PREFS, Context.MODE_PRIVATE)
+                        prefs.edit().remove(HISTORY_LIST).apply()
+                        showClearHistoryDialog = false
+                    }
+                ) {
+                    Text("Clear", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearHistoryDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showResetProgressDialog) {
+        AlertDialog(
+            onDismissRequest = { showResetProgressDialog = false },
+            title = { Text("Reset Study Progress") },
+            text = { Text("Are you sure you want to reset learning levels for all flashcards?") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        CoroutineScope(Dispatchers.IO).launch {
+                            val db = AppDatabase.getInstance(context)
+                            val cards = db.flashcardDao().getAllFlashcards().firstOrNull()
+                            cards?.forEach { card ->
+                                db.flashcardDao().updateFlashcard(card.copy(repetitions = 0, interval = 0, easeFactor = 2.5))
+                            }
+                        }
+                        showResetProgressDialog = false
+                    }
+                ) {
+                    Text("Reset", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetProgressDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    Scaffold(
+        topBar = {
+            CenterAlignedTopAppBar(
+                title = { Text("Settings", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
+            )
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .padding(padding)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp)
+        ) {
+            // Section 1: Study Preferences
+            Text(
+                text = "Study Preferences",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+
+            AppCard {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Auto-Add Searched Words", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                            Text(
+                                "Automatically add searched or viewed words to study list",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                            )
+                        }
+                        Switch(
+                            checked = isAutoAddEnabled,
+                            onCheckedChange = {
+                                isAutoAddEnabled = it
+                                settingsManager.isAutoAddEnabled = it
+                            }
+                        )
+                    }
+
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Study Session Batch Size", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                            Text(
+                                "Number of cards reviewed per study round",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                            )
+                        }
+
+                        Box {
+                            TextButton(onClick = { showBatchSizeMenu = true }) {
+                                Text("$batchSize words", fontWeight = FontWeight.Bold)
+                            }
+
+                            DropdownMenu(
+                                expanded = showBatchSizeMenu,
+                                onDismissRequest = { showBatchSizeMenu = false }
+                            ) {
+                                listOf(5, 10, 15, 20).forEach { size ->
+                                    DropdownMenuItem(
+                                        text = { Text("$size words") },
+                                        onClick = {
+                                            batchSize = size
+                                            settingsManager.studyBatchSize = size
+                                            showBatchSizeMenu = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // Section 2: Daily Word Notification
+            Text(
+                text = "Daily Word Reminders",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+
+            AppCard {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Daily Word Notification", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                            Text(
+                                "Receive a daily reminder notification with a vocabulary word and definition",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                            )
+                        }
+                        Switch(
+                            checked = isNotificationEnabled,
+                            onCheckedChange = { enabled ->
+                                if (enabled) {
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                        permissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                                    } else {
+                                        settingsManager.isDailyNotificationEnabled = true
+                                        isNotificationEnabled = true
+                                        NotificationHelper.scheduleDailyNotification(context, notificationHour, notificationMinute)
+                                    }
+                                } else {
+                                    settingsManager.isDailyNotificationEnabled = false
+                                    isNotificationEnabled = false
+                                    NotificationHelper.cancelDailyNotification(context)
+                                }
+                            }
+                        )
+                    }
+
+                    if (isNotificationEnabled) {
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Reminder Time", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+
+                            TextButton(
+                                onClick = {
+                                    TimePickerDialog(
+                                        context,
+                                        { _, hourOfDay, minute ->
+                                            notificationHour = hourOfDay
+                                            notificationMinute = minute
+                                            settingsManager.notificationHour = hourOfDay
+                                            settingsManager.notificationMinute = minute
+                                            NotificationHelper.scheduleDailyNotification(context, hourOfDay, minute)
+                                        },
+                                        notificationHour,
+                                        notificationMinute,
+                                        false
+                                    ).show()
+                                }
+                            ) {
+                                val timeText = String.format("%02d:%02d", notificationHour, notificationMinute)
+                                Text(timeText, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // Section 3: Data Management
+            Text(
+                text = "Data & Storage",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+
+            AppCard {
+                Column {
+                    TextButton(
+                        onClick = { showClearHistoryDialog = true },
+                        modifier = Modifier.fillMaxWidth().padding(8.dp)
+                    ) {
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text("Clear Search History", color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // Section 4: About
+            Text(
+                text = "About",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+
+            AppCard {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("English Dictionary", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text("Version 1.2 (Build 3)", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                }
+            }
+
+            Spacer(modifier = Modifier.height(32.dp))
+        }
+    }
+}

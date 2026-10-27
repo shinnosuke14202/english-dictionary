@@ -24,6 +24,7 @@ import com.example.dictionary.ui.screens.detail.DetailScreen
 import com.example.dictionary.ui.screens.flashcard.FlashcardScreen
 import com.example.dictionary.ui.screens.flashcard.StudySessionScreen
 import com.example.dictionary.ui.screens.flashcard.QuizScreen
+import com.example.dictionary.ui.screens.settings.SettingsScreen
 import com.example.dictionary.ui.theme.Primary
 
 @Composable
@@ -32,7 +33,8 @@ fun AppNavigation(navController: NavHostController) {
         Screen.Search,
         Screen.Bookmark,
         Screen.Flashcards,
-        Screen.History
+        Screen.History,
+        Screen.Settings
     )
 
     Scaffold(
@@ -80,6 +82,7 @@ fun AppNavigation(navController: NavHostController) {
             composable(Screen.Bookmark.route) { BookmarkScreen(navController) }
             composable(Screen.Flashcards.route) { FlashcardScreen(navController) }
             composable(Screen.History.route) { HistoryScreen(navController) }
+            composable(Screen.Settings.route) { SettingsScreen(navController) }
             composable(Screen.StudySession.route) { backStackEntry ->
                 val mode = backStackEntry.arguments?.getString("mode") ?: "due"
                 StudySessionScreen(mode, navController)

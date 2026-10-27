@@ -19,4 +19,6 @@ class FlashcardRepository(private val dao: FlashcardDao) {
     suspend fun deleteFlashcard(flashcard: Flashcard) = dao.deleteFlashcard(flashcard)
     
     suspend fun deleteFlashcardByTitle(title: String) = dao.deleteFlashcardByTitle(title)
+
+    suspend fun deleteFlashcardsByTitles(titles: List<String>) = dao.deleteFlashcardsByTitles(titles)
 }

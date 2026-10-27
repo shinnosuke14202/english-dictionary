@@ -1,24 +1,29 @@
 package com.example.dictionary.ui.screens.flashcard
 
 import androidx.compose.animation.*
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Assignment
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -27,99 +32,151 @@ import com.example.dictionary.data.local.AppDatabase
 import com.example.dictionary.data.local.word.FlashcardRepository
 import com.example.dictionary.features.flashcard.FlashcardViewModel
 import com.example.dictionary.features.flashcard.FlashcardViewModelFactory
+import com.example.dictionary.model.Flashcard
 import com.example.dictionary.network.DictionarySite
 import com.example.dictionary.ui.components.AppCard
 import com.example.dictionary.ui.navigation.Screen
-import kotlin.math.ceil
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun FlashcardScreen(navController: NavHostController) {
     val context = LocalContext.current
     val db = remember { AppDatabase.getInstance(context) }
     val repository = remember { FlashcardRepository(db.flashcardDao()) }
-    val dictionarySite = remember { DictionarySite() }
+    val dictionarySite = remember { DictionarySite(context) }
     val viewModel: FlashcardViewModel = viewModel(
         factory = FlashcardViewModelFactory(repository, dictionarySite)
     )
 
     val allCards by viewModel.allFlashcards.collectAsState()
     val dueCount by viewModel.dueCount.collectAsState()
-    
-    var currentPage by remember { mutableIntStateOf(1) }
-    val pageSize = 10
-    
-    val totalPages = remember(allCards) {
-        ceil(allCards.size.toDouble() / pageSize).toInt().coerceAtLeast(1)
-    }
-    
-    val pageItems = remember(allCards, currentPage) {
-        val start = (currentPage - 1) * pageSize
-        val end = (start + pageSize).coerceAtMost(allCards.size)
-        if (start < allCards.size) allCards.subList(start, end) else emptyList()
-    }
+    val newCount by viewModel.newCount.collectAsState()
+    val learningCount by viewModel.learningCount.collectAsState()
+    val masteredCount by viewModel.masteredCount.collectAsState()
+    val masteryPercentage by viewModel.masteryPercentage.collectAsState()
 
-    val listState = rememberLazyListState()
-    var isHeaderVisible by remember { mutableStateOf(true) }
-    
-    // Detect scroll direction to hide/show header
-    val nestedScrollConnection = remember {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
-                if (available.y < -10) isHeaderVisible = false
-                if (available.y > 10) isHeaderVisible = true
-                return androidx.compose.ui.geometry.Offset.Zero
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedFilter by remember { mutableStateOf("All") } // "All", "Due", "Learning", "Mastered"
+    var selectedTitles by remember { mutableStateOf(setOf<String>()) }
+    val isSelectionMode = selectedTitles.isNotEmpty()
+
+    val filteredCards = remember(allCards, searchQuery, selectedFilter) {
+        allCards.filter { card ->
+            val matchesQuery = searchQuery.isBlank() || card.wordTitle.contains(searchQuery, ignoreCase = true) || card.meaning.contains(searchQuery, ignoreCase = true)
+            val matchesFilter = when (selectedFilter) {
+                "Due" -> card.nextReview <= System.currentTimeMillis()
+                "Learning" -> card.repetitions in 1..4
+                "Mastered" -> card.repetitions >= 5
+                else -> true
             }
+            matchesQuery && matchesFilter
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp)
-            .statusBarsPadding()
-            .nestedScroll(nestedScrollConnection)
-    ) {
-        Spacer(modifier = Modifier.height(16.dp))
-        
-        Text(
-            text = "Study",
-            style = MaterialTheme.typography.displayLarge,
-            color = MaterialTheme.colorScheme.primary
-        )
-        
-        AnimatedVisibility(
-            visible = isHeaderVisible,
-            enter = expandVertically() + fadeIn(),
-            exit = shrinkVertically() + fadeOut()
+    Scaffold(
+        topBar = {
+            if (isSelectionMode) {
+                CenterAlignedTopAppBar(
+                    title = { Text("${selectedTitles.size} selected", style = MaterialTheme.typography.titleLarge) },
+                    navigationIcon = {
+                        IconButton(onClick = { selectedTitles = emptySet() }) {
+                            Icon(Icons.Default.Close, contentDescription = "Cancel")
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = {
+                            viewModel.removeFlashcardsByTitles(selectedTitles.toList())
+                            selectedTitles = emptySet()
+                        }) {
+                            Icon(Icons.Default.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
+                        }
+                    },
+                    colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                )
+            }
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(horizontal = 16.dp)
+                .statusBarsPadding()
         ) {
-            Column {
+            if (!isSelectionMode) {
+                Spacer(modifier = Modifier.height(16.dp))
+                
                 Text(
-                    text = "Master your vocabulary with flashcards",
+                    text = "Study Hub",
+                    style = MaterialTheme.typography.displayLarge,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = "Master your vocabulary with spaced repetition",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                 )
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
-                // Dashboard Summary
+                // Dashboard Summary Card
                 AppCard(
-                    backgroundColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                    backgroundColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
                 ) {
                     Column(
-                        modifier = Modifier.padding(20.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                        modifier = Modifier.padding(20.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            SummaryItem(label = "Total Cards", value = allCards.size.toString())
-                            SummaryItem(label = "Due Today", value = dueCount.toString())
+                            Column {
+                                Text(
+                                    text = "$masteryPercentage% Mastered",
+                                    style = MaterialTheme.typography.headlineLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = "${allCards.size} cards total in dictionary",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                                )
+                            }
+
+                            LinearProgressIndicator(
+                                progress = { (masteryPercentage / 100f).coerceIn(0f, 1f) },
+                                modifier = Modifier
+                                    .width(80.dp)
+                                    .height(10.dp),
+                                color = Color(0xFF10B981),
+                                strokeCap = androidx.compose.ui.graphics.StrokeCap.Round
+                            )
                         }
-                        
+
                         Spacer(modifier = Modifier.height(16.dp))
-                        
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+
+                        // Stats Badges Row
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            StatChip("Due", dueCount.toString(), Color(0xFFEF4444))
+                            StatChip("New", newCount.toString(), Color(0xFF3B82F6))
+                            StatChip("Learning", learningCount.toString(), Color(0xFFF59E0B))
+                            StatChip("Mastered", masteredCount.toString(), Color(0xFF10B981))
+                        }
+
+                        Spacer(modifier = Modifier.height(20.dp))
+
+                        // Action Buttons
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
                             AppButton(
                                 text = if (dueCount > 0) "Study ($dueCount)" else "Caught Up!",
                                 onClick = { if (dueCount > 0) navController.navigate(Screen.StudySession.createRoute("due")) },
@@ -127,7 +184,7 @@ fun FlashcardScreen(navController: NavHostController) {
                                 icon = Icons.Default.PlayArrow,
                                 modifier = Modifier.weight(1f)
                             )
-                            
+
                             AppButton(
                                 text = "Review All",
                                 onClick = { navController.navigate(Screen.StudySession.createRoute("all")) },
@@ -136,121 +193,217 @@ fun FlashcardScreen(navController: NavHostController) {
                                 modifier = Modifier.weight(1f)
                             )
                         }
-                        
+
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        AppButton(
-                            text = "Vocabulary Quiz",
+                        OutlinedButton(
                             onClick = { navController.navigate(Screen.Quiz.route) },
                             enabled = allCards.size >= 4,
-                            icon = Icons.AutoMirrored.Filled.Assignment
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.Assignment, contentDescription = null)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Vocabulary Quiz", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(20.dp))
+            } else {
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
+            // Search Bar & Filter Chips Header
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text("Search flashcards...") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search") },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Icon(Icons.Default.Close, contentDescription = "Clear")
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                singleLine = true
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Filter Chips Row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf("All", "Due", "Learning", "Mastered").forEach { filter ->
+                    FilterChip(
+                        selected = selectedFilter == filter,
+                        onClick = { selectedFilter = filter },
+                        label = { Text(filter) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primary,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                        )
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            if (filteredCards.isEmpty()) {
+                Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = if (allCards.isEmpty()) "No flashcards added yet." else "No cards match filter.",
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
+                    )
+                }
+            } else {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    items(filteredCards, key = { it.id }) { card ->
+                        val isSelected = selectedTitles.contains(card.wordTitle)
+
+                        FlashcardListItem(
+                            card = card,
+                            isSelected = isSelected,
+                            isSelectionMode = isSelectionMode,
+                            onCardClick = {
+                                if (isSelectionMode) {
+                                    selectedTitles = if (isSelected) selectedTitles - card.wordTitle else selectedTitles + card.wordTitle
+                                } else {
+                                    navController.navigate(Screen.Detail.createRoute(card.wordTitle))
+                                }
+                            },
+                            onLongClick = {
+                                selectedTitles = selectedTitles + card.wordTitle
+                            },
+                            onDeleteClick = {
+                                viewModel.removeFlashcard(card.wordTitle)
+                            },
+                            onToggleMastery = {
+                                if (card.repetitions >= 5) {
+                                    viewModel.resetMastery(card)
+                                } else {
+                                    viewModel.markAsMastered(card)
+                                }
+                            }
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.navigationBarsPadding())
             }
         }
+    }
+}
 
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun FlashcardListItem(
+    card: Flashcard,
+    isSelected: Boolean,
+    isSelectionMode: Boolean,
+    onCardClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onDeleteClick: () -> Unit,
+    onToggleMastery: () -> Unit
+) {
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+
+    if (showDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            title = { Text("Delete Flashcard") },
+            text = { Text("Are you sure you want to remove '${card.wordTitle}' from your study list?") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteConfirm = false
+                        onDeleteClick()
+                    }
+                ) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    AppCard(
+        backgroundColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+        modifier = Modifier.combinedClickable(
+            onClick = onCardClick,
+            onLongClick = onLongClick
+        )
+    ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier
+                .padding(14.dp)
+                .fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(
-                text = "Learning List",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold
-            )
-            
-            if (allCards.isNotEmpty()) {
-                Text(
-                    text = "Page $currentPage / $totalPages",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary
+            if (isSelectionMode) {
+                Icon(
+                    imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Outlined.Circle,
+                    contentDescription = "Select",
+                    tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
+                    modifier = Modifier.padding(end = 12.dp)
                 )
             }
-        }
-        
-        Spacer(modifier = Modifier.height(12.dp))
 
-        if (allCards.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("No words in your learning list yet.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
-            }
-        } else {
             Column(modifier = Modifier.weight(1f)) {
-                LazyColumn(
-                    state = listState,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    items(pageItems) { card ->
-                        AppCard(onClick = { navController.navigate(Screen.Detail.createRoute(card.wordTitle)) }) {
-                            Row(
-                                modifier = Modifier
-                                    .padding(16.dp)
-                                    .fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column {
-                                    Text(
-                                        text = card.wordTitle,
-                                        style = MaterialTheme.typography.titleLarge,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = card.type,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                                
-                                Box(
-                                    modifier = Modifier
-                                        .size(8.dp)
-                                        .background(
-                                            color = when {
-                                                card.repetitions > 5 -> Color(0xFF10B981)
-                                                card.repetitions > 2 -> Color(0xFFF59E0B)
-                                                else -> Color.Gray
-                                            },
-                                            shape = androidx.compose.foundation.shape.CircleShape
-                                        )
-                                )
-                            }
-                        }
-                    }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = card.wordTitle,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = card.type,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
                 }
 
-                // Pagination Controls
-                if (totalPages > 1) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 8.dp)
-                            .navigationBarsPadding(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        TextButton(
-                            onClick = { if (currentPage > 1) currentPage-- },
-                            enabled = currentPage > 1
-                        ) {
-                            Text("Prev")
-                        }
-                        
-                        Spacer(modifier = Modifier.width(16.dp))
-                        
-                        TextButton(
-                            onClick = { if (currentPage < totalPages) currentPage++ },
-                            enabled = currentPage < totalPages
-                        ) {
-                            Text("Next")
-                        }
-                    }
-                } else {
-                    Spacer(modifier = Modifier.navigationBarsPadding())
+                Spacer(modifier = Modifier.height(2.dp))
+
+                Text(
+                    text = card.meaning,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // Mastery Toggle Button
+                IconButton(onClick = onToggleMastery) {
+                    Icon(
+                        imageVector = if (card.repetitions >= 5) Icons.Default.Done else Icons.Default.Refresh,
+                        contentDescription = "Toggle Mastery",
+                        tint = if (card.repetitions >= 5) Color(0xFF10B981) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
+                    )
+                }
+
+                // Quick Delete Icon Button
+                IconButton(onClick = { showDeleteConfirm = true }) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = "Delete",
+                        tint = MaterialTheme.colorScheme.error.copy(alpha = 0.8f)
+                    )
                 }
             }
         }
@@ -258,18 +411,25 @@ fun FlashcardScreen(navController: NavHostController) {
 }
 
 @Composable
-fun SummaryItem(label: String, value: String) {
+fun StatChip(label: String, value: String, color: Color) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.displayLarge,
-            color = MaterialTheme.colorScheme.primary,
-            fontWeight = FontWeight.Black
-        )
+        Box(
+            modifier = Modifier
+                .background(color.copy(alpha = 0.15f), shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                .padding(horizontal = 12.dp, vertical = 6.dp)
+        ) {
+            Text(
+                text = value,
+                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp,
+                color = color
+            )
+        }
+        Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
         )
     }
 }
@@ -286,9 +446,9 @@ fun AppButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier
-            .height(56.dp)
+            .height(52.dp)
             .fillMaxWidth(),
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.primary
         )
@@ -296,9 +456,10 @@ fun AppButton(
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
                 Icon(icon, contentDescription = null)
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(6.dp))
             }
-            Text(text, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
 }
+
