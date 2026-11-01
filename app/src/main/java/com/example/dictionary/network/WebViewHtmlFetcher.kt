@@ -27,7 +27,7 @@ class WebViewHtmlFetcher(
                 val webView = WebView(context)
 
                 var finished = false
-                val timeoutMs = 60_000L
+                val timeoutMs = 3_500L
 
                 fun cleanup() {
                     handler.removeCallbacksAndMessages(null)

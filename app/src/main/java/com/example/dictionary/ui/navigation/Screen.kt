@@ -21,4 +21,5 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
         fun createRoute(mode: String) = "study_session/$mode"
     }
     object Quiz : Screen("quiz", "Quiz")
+    object MatchGame : Screen("match_game", "Word Match")
 }

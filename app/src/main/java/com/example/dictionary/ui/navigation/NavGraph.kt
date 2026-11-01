@@ -24,6 +24,7 @@ import com.example.dictionary.ui.screens.detail.DetailScreen
 import com.example.dictionary.ui.screens.flashcard.FlashcardScreen
 import com.example.dictionary.ui.screens.flashcard.StudySessionScreen
 import com.example.dictionary.ui.screens.flashcard.QuizScreen
+import com.example.dictionary.ui.screens.flashcard.MatchGameScreen
 import com.example.dictionary.ui.screens.settings.SettingsScreen
 import com.example.dictionary.ui.theme.Primary
 
@@ -88,6 +89,7 @@ fun AppNavigation(navController: NavHostController) {
                 StudySessionScreen(mode, navController)
             }
             composable(Screen.Quiz.route) { QuizScreen(navController) }
+            composable(Screen.MatchGame.route) { MatchGameScreen(navController) }
             composable(Screen.Detail.route) { backStackEntry ->
                 val wordTitle = backStackEntry.arguments?.getString("wordTitle") ?: ""
                 DetailScreen(wordTitle, navController)

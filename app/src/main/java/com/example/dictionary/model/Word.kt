@@ -15,5 +15,10 @@ data class Word(
     @ColumnInfo(name = "ipa") val ipa: String,
     @ColumnInfo(name = "soundUrl") val soundUrl: String,
     @ColumnInfo(name = "meaning") val meaning: String,
-    @ColumnInfo(name = "examples") val examples: List<String>
+    @ColumnInfo(name = "examples") val examples: List<String>,
+    @ColumnInfo(name = "synonyms") val synonyms: List<String> = emptyList(),
+    @ColumnInfo(name = "antonyms") val antonyms: List<String> = emptyList(),
+    @ColumnInfo(name = "translations") val translations: Map<String, String> = emptyMap(),
+    @ColumnInfo(name = "source") val source: String = "FreeDictionaryAPI.com",
+    @ColumnInfo(name = "quotes") val quotes: List<String> = emptyList()
 ) : Parcelable

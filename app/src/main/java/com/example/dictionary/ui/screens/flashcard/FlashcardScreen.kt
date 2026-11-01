@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Done
+import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -123,7 +124,7 @@ fun FlashcardScreen(navController: NavHostController) {
 
                 // Dashboard Summary Card
                 AppCard(
-                    backgroundColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
+                    backgroundColor = MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Column(
                         modifier = Modifier.padding(20.dp)
@@ -196,15 +197,31 @@ fun FlashcardScreen(navController: NavHostController) {
 
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        OutlinedButton(
-                            onClick = { navController.navigate(Screen.Quiz.route) },
-                            enabled = allCards.size >= 4,
-                            modifier = Modifier.fillMaxWidth().height(48.dp),
-                            shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(Icons.AutoMirrored.Filled.Assignment, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Vocabulary Quiz", fontWeight = FontWeight.Bold)
+                            OutlinedButton(
+                                onClick = { navController.navigate(Screen.Quiz.route) },
+                                enabled = allCards.size >= 4,
+                                modifier = Modifier.weight(1f).height(48.dp),
+                                shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+                            ) {
+                                Icon(Icons.AutoMirrored.Filled.Assignment, contentDescription = null)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Quiz", fontWeight = FontWeight.Bold)
+                            }
+
+                            OutlinedButton(
+                                onClick = { navController.navigate(Screen.MatchGame.route) },
+                                enabled = allCards.size >= 4,
+                                modifier = Modifier.weight(1f).height(48.dp),
+                                shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+                            ) {
+                                Icon(Icons.Default.Extension, contentDescription = null)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Match Game", fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }

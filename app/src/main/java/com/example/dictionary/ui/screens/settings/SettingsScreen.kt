@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -38,7 +39,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(navController: NavHostController) {
     val context = LocalContext.current
@@ -46,6 +47,7 @@ fun SettingsScreen(navController: NavHostController) {
 
     var isAutoAddEnabled by remember { mutableStateOf(settingsManager.isAutoAddEnabled) }
     var isNotificationEnabled by remember { mutableStateOf(settingsManager.isDailyNotificationEnabled) }
+    var isCambridgeEnabled by remember { mutableStateOf(settingsManager.isCambridgeEnabled) }
     var notificationHour by remember { mutableIntStateOf(settingsManager.notificationHour) }
     var notificationMinute by remember { mutableIntStateOf(settingsManager.notificationMinute) }
     var batchSize by remember { mutableIntStateOf(settingsManager.studyBatchSize) }
@@ -202,12 +204,129 @@ fun SettingsScreen(navController: NavHostController) {
                             }
                         }
                     }
+
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Enable Cambridge Scraping (Deprecated)", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                            Text(
+                                "Use Cambridge Dictionary web scraping as fallback (Disabled by default due to Cloudflare)",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                            )
+                        }
+                        Switch(
+                            checked = isCambridgeEnabled,
+                            onCheckedChange = {
+                                isCambridgeEnabled = it
+                                settingsManager.isCambridgeEnabled = it
+                            }
+                        )
+                    }
+                }
+            }
+
+            // Section 2: Appearance & Theme
+            var currentThemeMode by remember { mutableStateOf(settingsManager.themeMode) }
+            var currentColorAccent by remember { mutableStateOf(settingsManager.colorAccent) }
+            var currentVoiceAccent by remember { mutableStateOf(settingsManager.voiceAccent) }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Text(
+                text = "Appearance & Voice",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+
+            AppCard {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("Theme Mode", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf("SYSTEM" to "System", "LIGHT" to "Light", "DARK" to "Dark").forEach { (modeKey, modeName) ->
+                            FilterChip(
+                                selected = currentThemeMode == modeKey,
+                                onClick = {
+                                    currentThemeMode = modeKey
+                                    settingsManager.themeMode = modeKey
+                                },
+                                label = { Text(modeName) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+
+                    Text("Color Accent", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(
+                            "INDIGO" to "Indigo",
+                            "EMERALD_GREEN" to "Emerald Green",
+                            "SUNSET_ORANGE" to "Sunset Orange",
+                            "BERRY_VIOLET" to "Berry Violet"
+                        ).forEach { (accentKey, accentName) ->
+                            FilterChip(
+                                selected = currentColorAccent == accentKey,
+                                onClick = {
+                                    currentColorAccent = accentKey
+                                    settingsManager.colorAccent = accentKey
+                                },
+                                label = { Text(accentName) }
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Voice Accent", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                            Text(
+                                "Default TTS pronunciation voice accent",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                            )
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("US" to "US", "UK" to "UK").forEach { (accentKey, accentName) ->
+                                FilterChip(
+                                    selected = currentVoiceAccent == accentKey,
+                                    onClick = {
+                                        currentVoiceAccent = accentKey
+                                        settingsManager.voiceAccent = accentKey
+                                    },
+                                    label = { Text(accentName) }
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Section 2: Daily Word Notification
+            // Section 3: Daily Word Notification
             Text(
                 text = "Daily Word Reminders",
                 style = MaterialTheme.typography.titleMedium,
@@ -299,6 +418,24 @@ fun SettingsScreen(navController: NavHostController) {
 
             AppCard {
                 Column {
+                    TextButton(
+                        onClick = {
+                            CoroutineScope(Dispatchers.IO).launch {
+                                val jsonText = com.example.dictionary.utils.BackupManager.exportVocabularyJson(context)
+                                com.example.dictionary.utils.BackupManager.shareVocabularyText(context, jsonText)
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().padding(8.dp)
+                    ) {
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Share, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text("Export & Share Vocabulary Backup", color = MaterialTheme.colorScheme.onSurface)
+                        }
+                    }
+
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+
                     TextButton(
                         onClick = { showClearHistoryDialog = true },
                         modifier = Modifier.fillMaxWidth().padding(8.dp)
