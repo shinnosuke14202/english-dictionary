@@ -29,6 +29,17 @@ class SettingsManager(context: Context) {
     private val _colorAccentFlow = MutableStateFlow(colorAccent)
     val colorAccentFlow: StateFlow<String> = _colorAccentFlow.asStateFlow()
 
+    private val preferenceChangeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        when (key) {
+            KEY_THEME_MODE -> _themeModeFlow.value = themeMode
+            KEY_COLOR_ACCENT -> _colorAccentFlow.value = colorAccent
+        }
+    }
+
+    init {
+        prefs.registerOnSharedPreferenceChangeListener(preferenceChangeListener)
+    }
+
     var isAutoAddEnabled: Boolean
         get() = prefs.getBoolean(KEY_AUTO_ADD_STUDY, false)
         set(value) = prefs.edit().putBoolean(KEY_AUTO_ADD_STUDY, value).apply()

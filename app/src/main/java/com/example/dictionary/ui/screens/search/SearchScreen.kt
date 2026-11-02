@@ -77,7 +77,12 @@ fun SearchScreen(navController: NavHostController) {
         onDispose { ttsHelper.shutdown() }
     }
 
+    val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+
     fun performSearch(word: String) {
+        keyboardController?.hide()
+        focusManager.clearFocus()
         viewModel.getWordMeaning(word)
         showSuggestions = false
         addToHistory(context, word)

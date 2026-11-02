@@ -20,6 +20,12 @@ interface WordDao {
     @Query("delete from word where meaning =:meaning")
     fun deleteWord(meaning: String)
 
+    @Query("SELECT * FROM word WHERE LOWER(title) = LOWER(:title)")
+    suspend fun getCachedWordsByTitle(title: String): List<Word>
+
+    @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun insertWordCacheList(words: List<Word>)
+
     @Query("DELETE FROM word WHERE title IN (:titles)")
     fun deleteWordsByTitles(titles: List<String>)
 }

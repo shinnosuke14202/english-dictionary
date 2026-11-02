@@ -11,7 +11,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -45,7 +44,7 @@ fun AppNavigation(navController: NavHostController) {
 
             if (bottomNavItems.any { it.route == currentRoute }) {
                 NavigationBar(
-                    containerColor = Color.White,
+                    containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface,
                     tonalElevation = 8.dp
                 ) {
                     bottomNavItems.forEach { screen ->
@@ -54,9 +53,11 @@ fun AppNavigation(navController: NavHostController) {
                             label = { Text(screen.title) },
                             selected = currentRoute == screen.route,
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = Primary,
-                                selectedTextColor = Primary,
-                                indicatorColor = Primary.copy(alpha = 0.1f)
+                                selectedIconColor = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                                selectedTextColor = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                                indicatorColor = androidx.compose.material3.MaterialTheme.colorScheme.primaryContainer,
+                                unselectedIconColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                                unselectedTextColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                             ),
                             onClick = {
                                 navController.navigate(screen.route) {
@@ -90,6 +91,7 @@ fun AppNavigation(navController: NavHostController) {
             }
             composable(Screen.Quiz.route) { QuizScreen(navController) }
             composable(Screen.MatchGame.route) { MatchGameScreen(navController) }
+            composable(Screen.FillInBlankQuiz.route) { com.example.dictionary.ui.screens.flashcard.FillInBlankQuizScreen(navController) }
             composable(Screen.Detail.route) { backStackEntry ->
                 val wordTitle = backStackEntry.arguments?.getString("wordTitle") ?: ""
                 DetailScreen(wordTitle, navController)

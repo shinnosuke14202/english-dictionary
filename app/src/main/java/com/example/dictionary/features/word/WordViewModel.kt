@@ -35,10 +35,29 @@ class WordViewModel(
         _wordUiState.value = UiState.Loading
         viewModelScope.launch {
             try {
-                val results = withContext(Dispatchers.IO) {
-                    dictionarySite.getWordMeaning(word)
+                // Check local offline cache
+                val cachedWords = withContext(Dispatchers.IO) {
+                    repository.getCachedWordsByTitle(word.trim())
                 }
-                _wordUiState.value = UiState.Success(results)
+
+                val networkResults = runCatching {
+                    withContext(Dispatchers.IO) {
+                        dictionarySite.getWordMeaning(word)
+                    }
+                }.getOrNull()
+
+                if (!networkResults.isNullOrEmpty()) {
+                    // Cache fresh results to local database
+                    withContext(Dispatchers.IO) {
+                        repository.insertWordCacheList(networkResults)
+                    }
+                    _wordUiState.value = UiState.Success(networkResults)
+                } else if (cachedWords.isNotEmpty()) {
+                    // Serve cached definitions offline
+                    _wordUiState.value = UiState.Success(cachedWords)
+                } else {
+                    _wordUiState.value = UiState.Error("No definitions found for '$word'.")
+                }
             } catch (e: Exception) {
                 _wordUiState.value = UiState.Error(e.message ?: "An error occurred!")
             }

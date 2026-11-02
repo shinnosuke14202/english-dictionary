@@ -7,13 +7,17 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Assignment
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -61,6 +65,15 @@ fun FlashcardScreen(navController: NavHostController) {
     var selectedTitles by remember { mutableStateOf(setOf<String>()) }
     val isSelectionMode = selectedTitles.isNotEmpty()
 
+    val listState = rememberLazyListState()
+    var isDashboardExpanded by remember { mutableStateOf(true) }
+
+    LaunchedEffect(listState.isScrollInProgress) {
+        if (listState.firstVisibleItemIndex > 0 && isDashboardExpanded) {
+            isDashboardExpanded = false
+        }
+    }
+
     val filteredCards = remember(allCards, searchQuery, selectedFilter) {
         allCards.filter { card ->
             val matchesQuery = searchQuery.isBlank() || card.wordTitle.contains(searchQuery, ignoreCase = true) || card.meaning.contains(searchQuery, ignoreCase = true)
@@ -107,126 +120,163 @@ fun FlashcardScreen(navController: NavHostController) {
                 .statusBarsPadding()
         ) {
             if (!isSelectionMode) {
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(12.dp))
                 
-                Text(
-                    text = "Study Hub",
-                    style = MaterialTheme.typography.displayLarge,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = "Master your vocabulary with spaced repetition",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Dashboard Summary Card
-                AppCard(
-                    backgroundColor = MaterialTheme.colorScheme.primaryContainer
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(
-                        modifier = Modifier.padding(20.dp)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Study Hub",
+                            style = MaterialTheme.typography.headlineLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = if (isDashboardExpanded) "Master your vocabulary with spaced repetition" else "$masteryPercentage% Mastered • $dueCount Due • ${allCards.size} Words",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                        )
+                    }
+
+                    IconButton(onClick = { isDashboardExpanded = !isDashboardExpanded }) {
+                        Icon(
+                            imageVector = if (isDashboardExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                            contentDescription = if (isDashboardExpanded) "Collapse Stats" else "Expand Stats",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Collapsible Dashboard Summary Card
+                AnimatedVisibility(
+                    visible = isDashboardExpanded,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut()
+                ) {
+                    AppCard(
+                        backgroundColor = MaterialTheme.colorScheme.primaryContainer
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                        Column(
+                            modifier = Modifier.padding(18.dp)
                         ) {
-                            Column {
-                                Text(
-                                    text = "$masteryPercentage% Mastered",
-                                    style = MaterialTheme.typography.headlineLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Text(
-                                    text = "${allCards.size} cards total in dictionary",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column {
+                                    Text(
+                                        text = "$masteryPercentage% Mastered",
+                                        style = MaterialTheme.typography.headlineMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text(
+                                        text = "${allCards.size} cards total in dictionary",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                                    )
+                                }
+
+                                LinearProgressIndicator(
+                                    progress = { (masteryPercentage / 100f).coerceIn(0f, 1f) },
+                                    modifier = Modifier
+                                        .width(75.dp)
+                                        .height(8.dp),
+                                    color = Color(0xFF10B981),
+                                    strokeCap = androidx.compose.ui.graphics.StrokeCap.Round
                                 )
                             }
 
-                            LinearProgressIndicator(
-                                progress = { (masteryPercentage / 100f).coerceIn(0f, 1f) },
-                                modifier = Modifier
-                                    .width(80.dp)
-                                    .height(10.dp),
-                                color = Color(0xFF10B981),
-                                strokeCap = androidx.compose.ui.graphics.StrokeCap.Round
-                            )
-                        }
+                            Spacer(modifier = Modifier.height(12.dp))
 
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        // Stats Badges Row
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            StatChip("Due", dueCount.toString(), Color(0xFFEF4444))
-                            StatChip("New", newCount.toString(), Color(0xFF3B82F6))
-                            StatChip("Learning", learningCount.toString(), Color(0xFFF59E0B))
-                            StatChip("Mastered", masteredCount.toString(), Color(0xFF10B981))
-                        }
-
-                        Spacer(modifier = Modifier.height(20.dp))
-
-                        // Action Buttons
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            AppButton(
-                                text = if (dueCount > 0) "Study ($dueCount)" else "Caught Up!",
-                                onClick = { if (dueCount > 0) navController.navigate(Screen.StudySession.createRoute("due")) },
-                                enabled = dueCount > 0,
-                                icon = Icons.Default.PlayArrow,
-                                modifier = Modifier.weight(1f)
-                            )
-
-                            AppButton(
-                                text = "Review All",
-                                onClick = { navController.navigate(Screen.StudySession.createRoute("all")) },
-                                enabled = allCards.isNotEmpty(),
-                                icon = Icons.Default.PlayArrow,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            OutlinedButton(
-                                onClick = { navController.navigate(Screen.Quiz.route) },
-                                enabled = allCards.size >= 4,
-                                modifier = Modifier.weight(1f).height(48.dp),
-                                shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+                            // Stats Badges Row
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Icon(Icons.AutoMirrored.Filled.Assignment, contentDescription = null)
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Quiz", fontWeight = FontWeight.Bold)
+                                StatChip("Due", dueCount.toString(), Color(0xFFEF4444))
+                                StatChip("New", newCount.toString(), Color(0xFF3B82F6))
+                                StatChip("Learning", learningCount.toString(), Color(0xFFF59E0B))
+                                StatChip("Mastered", masteredCount.toString(), Color(0xFF10B981))
                             }
 
-                            OutlinedButton(
-                                onClick = { navController.navigate(Screen.MatchGame.route) },
-                                enabled = allCards.size >= 4,
-                                modifier = Modifier.weight(1f).height(48.dp),
-                                shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            // Action Buttons
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Icon(Icons.Default.Extension, contentDescription = null)
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Match Game", fontWeight = FontWeight.Bold)
+                                AppButton(
+                                    text = if (dueCount > 0) "Study ($dueCount)" else "Caught Up!",
+                                    onClick = { if (dueCount > 0) navController.navigate(Screen.StudySession.createRoute("due")) },
+                                    enabled = dueCount > 0,
+                                    icon = Icons.Default.PlayArrow,
+                                    modifier = Modifier.weight(1f)
+                                )
+
+                                AppButton(
+                                    text = "Review All",
+                                    onClick = { navController.navigate(Screen.StudySession.createRoute("all")) },
+                                    enabled = allCards.isNotEmpty(),
+                                    icon = Icons.Default.PlayArrow,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = { navController.navigate(Screen.Quiz.route) },
+                                    enabled = allCards.size >= 4,
+                                    modifier = Modifier.weight(1f).height(44.dp),
+                                    contentPadding = PaddingValues(horizontal = 4.dp),
+                                    shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+                                ) {
+                                    Icon(Icons.AutoMirrored.Filled.Assignment, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Quiz", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                }
+
+                                OutlinedButton(
+                                    onClick = { navController.navigate(Screen.MatchGame.route) },
+                                    enabled = allCards.size >= 4,
+                                    modifier = Modifier.weight(1f).height(44.dp),
+                                    contentPadding = PaddingValues(horizontal = 4.dp),
+                                    shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+                                ) {
+                                    Icon(Icons.Default.Extension, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Match", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                }
+
+                                OutlinedButton(
+                                    onClick = { navController.navigate(Screen.FillInBlankQuiz.route) },
+                                    enabled = allCards.any { it.examples.isNotEmpty() },
+                                    modifier = Modifier.weight(1f).height(44.dp),
+                                    contentPadding = PaddingValues(horizontal = 4.dp),
+                                    shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+                                ) {
+                                    Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Sentence", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                }
                             }
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(10.dp))
             } else {
                 Spacer(modifier = Modifier.height(12.dp))
             }
@@ -280,6 +330,7 @@ fun FlashcardScreen(navController: NavHostController) {
                 }
             } else {
                 LazyColumn(
+                    state = listState,
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.weight(1f)
                 ) {

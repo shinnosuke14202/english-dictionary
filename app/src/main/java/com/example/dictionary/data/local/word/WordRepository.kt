@@ -8,4 +8,6 @@ class WordRepository(private val wordDao: WordDao) {
     fun insertWord(word: Word) = wordDao.insertWord(word)
     fun deleteWord(word: Word) = wordDao.deleteWord(word.meaning)
     fun deleteWordsByTitles(titles: List<String>) = wordDao.deleteWordsByTitles(titles)
+    suspend fun getCachedWordsByTitle(title: String) = wordDao.getCachedWordsByTitle(title)
+    suspend fun insertWordCacheList(words: List<Word>) = wordDao.insertWordCacheList(words)
 }

@@ -22,4 +22,5 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
     }
     object Quiz : Screen("quiz", "Quiz")
     object MatchGame : Screen("match_game", "Word Match")
+    object FillInBlankQuiz : Screen("fill_in_blank_quiz", "Sentence Quiz")
 }
