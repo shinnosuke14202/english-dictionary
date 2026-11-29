@@ -16,21 +16,25 @@ Write-Host "========================================" -ForegroundColor Cyan
 $VersionTag = if ($Version.StartsWith("v")) { $Version } else { "v$Version" }
 $VersionNum = $VersionTag.TrimStart("v")
 
+$Utf8NoBom = New-Object System.Text.UTF8Encoding $false
+
 # 1. Update AppUpdateManager.kt
 $UpdateManagerFile = "app/src/main/java/com/example/dictionary/utils/AppUpdateManager.kt"
 if (Test-Path $UpdateManagerFile) {
-    $content = Get-Content $UpdateManagerFile -Raw
+    $fullPath = (Get-Item $UpdateManagerFile).FullName
+    $content = [System.IO.File]::ReadAllText($fullPath)
     $content = $content -replace 'const val CURRENT_VERSION_TAG = "v.*"', "const val CURRENT_VERSION_TAG = ""$VersionTag"""
-    Set-Content -Path $UpdateManagerFile -Value $content -NoNewline
+    [System.IO.File]::WriteAllText($fullPath, $content, $Utf8NoBom)
     Write-Host "✅ Updated AppUpdateManager.kt to $VersionTag" -ForegroundColor Green
 }
 
 # 2. Update build.gradle.kts
 $GradleFile = "app/build.gradle.kts"
 if (Test-Path $GradleFile) {
-    $content = Get-Content $GradleFile -Raw
+    $fullPath = (Get-Item $GradleFile).FullName
+    $content = [System.IO.File]::ReadAllText($fullPath)
     $content = $content -replace 'versionName = ".*"', "versionName = ""$VersionNum"""
-    Set-Content -Path $GradleFile -Value $content -NoNewline
+    [System.IO.File]::WriteAllText($fullPath, $content, $Utf8NoBom)
     Write-Host "✅ Updated build.gradle.kts to $VersionNum" -ForegroundColor Green
 }
 
