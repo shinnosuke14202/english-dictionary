@@ -10,7 +10,7 @@ object BackupManager {
     suspend fun exportVocabularyJson(context: Context): String {
         val db = AppDatabase.getInstance(context)
         val flashcards = db.flashcardDao().getAllFlashcards().firstOrNull() ?: emptyList()
-        val words = db.wordDao().getAll().firstOrNull() ?: emptyList()
+        val words = db.wordDao().getBookmarks().firstOrNull() ?: emptyList()
 
         val backupData = mapOf(
             "app" to "English Dictionary",

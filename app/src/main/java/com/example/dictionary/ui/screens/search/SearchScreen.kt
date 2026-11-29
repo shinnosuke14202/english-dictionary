@@ -91,29 +91,19 @@ fun SearchScreen(navController: NavHostController) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
             .statusBarsPadding()
     ) {
-        Text(
-            text = "Vocabulary",
-            style = MaterialTheme.typography.displayLarge,
-            color = MaterialTheme.colorScheme.primary
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = "What word are we learning today?",
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-        )
-
-        Spacer(modifier = Modifier.height(20.dp))
-
         AppSearchBar(
             query = query,
             onQueryChange = {
                 query = it
-                showSuggestions = true
-                viewModel.getWordSuggestion(it)
+                if (it.isBlank()) {
+                    showSuggestions = false
+                } else {
+                    showSuggestions = true
+                    viewModel.getWordSuggestion(it)
+                }
             },
             onSearch = { performSearch(it) }
         )
@@ -121,38 +111,56 @@ fun SearchScreen(navController: NavHostController) {
         Spacer(modifier = Modifier.height(16.dp))
 
         Box(modifier = Modifier.fillMaxSize()) {
-            when (val state = wordUiState) {
-                is UiState.Loading -> {
-                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-                }
-                is UiState.Success -> {
-                    val words = state.data
-                    if (words.isNotEmpty()) {
-                        WordResultList(words) { word ->
-                            navController.navigate(Screen.Detail.createRoute(word.title))
+            if (query.isBlank()) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    WordOfTheDayBanner(
+                        item = currentWordOfDay,
+                        onSpeak = { ttsHelper.speak(currentWordOfDay.word) },
+                        onShuffle = {
+                            wordOfDayIndex = (wordOfDayIndex + 1) % CURATED_WORDS_OF_DAY.size
+                        },
+                        onClick = {
+                            navController.navigate(Screen.Detail.createRoute(currentWordOfDay.word))
                         }
-                    } else {
-                        Column(modifier = Modifier.fillMaxSize()) {
-                            // Word of the Day Hero Banner
-                            WordOfTheDayBanner(
-                                item = currentWordOfDay,
-                                onSpeak = { ttsHelper.speak(currentWordOfDay.word) },
-                                onShuffle = {
-                                    wordOfDayIndex = (wordOfDayIndex + 1) % CURATED_WORDS_OF_DAY.size
-                                },
-                                onClick = {
-                                    navController.navigate(Screen.Detail.createRoute(currentWordOfDay.word))
-                                }
-                            )
+                    )
 
-                            Spacer(modifier = Modifier.height(32.dp))
+                    Spacer(modifier = Modifier.height(24.dp))
 
-                            EmptyState()
+                    EmptyState()
+                }
+            } else {
+                when (val state = wordUiState) {
+                    is UiState.Loading -> {
+                        CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                    }
+                    is UiState.Success -> {
+                        val words = state.data
+                        if (words.isNotEmpty()) {
+                            WordResultList(words) { word ->
+                                navController.navigate(Screen.Detail.createRoute(word.title))
+                            }
+                        } else {
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                WordOfTheDayBanner(
+                                    item = currentWordOfDay,
+                                    onSpeak = { ttsHelper.speak(currentWordOfDay.word) },
+                                    onShuffle = {
+                                        wordOfDayIndex = (wordOfDayIndex + 1) % CURATED_WORDS_OF_DAY.size
+                                    },
+                                    onClick = {
+                                        navController.navigate(Screen.Detail.createRoute(currentWordOfDay.word))
+                                    }
+                                )
+
+                                Spacer(modifier = Modifier.height(24.dp))
+
+                                EmptyState()
+                            }
                         }
                     }
-                }
-                is UiState.Error -> {
-                    Text(state.message, color = MaterialTheme.colorScheme.error)
+                    is UiState.Error -> {
+                        Text(state.message, color = MaterialTheme.colorScheme.error)
+                    }
                 }
             }
 

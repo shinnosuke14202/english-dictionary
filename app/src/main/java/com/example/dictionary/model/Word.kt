@@ -20,5 +20,6 @@ data class Word(
     @ColumnInfo(name = "antonyms") val antonyms: List<String> = emptyList(),
     @ColumnInfo(name = "translations") val translations: Map<String, String> = emptyMap(),
     @ColumnInfo(name = "source") val source: String = "FreeDictionaryAPI.com",
-    @ColumnInfo(name = "quotes") val quotes: List<String> = emptyList()
+    @ColumnInfo(name = "quotes") val quotes: List<String> = emptyList(),
+    @ColumnInfo(name = "isBookmarked") val isBookmarked: Boolean = false
 ) : Parcelable

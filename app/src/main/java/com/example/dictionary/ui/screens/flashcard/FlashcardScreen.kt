@@ -127,19 +127,13 @@ fun FlashcardScreen(navController: NavHostController) {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Study Hub",
-                            style = MaterialTheme.typography.headlineLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = if (isDashboardExpanded) "Master your vocabulary with spaced repetition" else "$masteryPercentage% Mastered • $dueCount Due • ${allCards.size} Words",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                        )
-                    }
+                    Text(
+                        text = if (isDashboardExpanded) "$masteryPercentage% Mastered • ${allCards.size} Words" else "$masteryPercentage% Mastered • $dueCount Due • ${allCards.size} Words",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
 
                     IconButton(onClick = { isDashboardExpanded = !isDashboardExpanded }) {
                         Icon(

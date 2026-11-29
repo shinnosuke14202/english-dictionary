@@ -112,18 +112,7 @@ fun HistoryScreen(navController: NavHostController) {
                 .statusBarsPadding()
         ) {
             if (!isSelectionMode) {
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = "History",
-                    style = MaterialTheme.typography.displayLarge,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = "Your recent word explorations",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                )
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(12.dp))
             } else {
                 Spacer(modifier = Modifier.height(16.dp))
             }

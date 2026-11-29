@@ -87,7 +87,7 @@ class WordViewModel(
 
     private fun getAllWords() {
         viewModelScope.launch(Dispatchers.IO) {
-            repository.getAllWords().collect {
+            repository.getBookmarks().collect {
                 _bookmarks.value = it
             }
         }
@@ -95,19 +95,15 @@ class WordViewModel(
 
     fun toggleBookmark(word: Word) {
         viewModelScope.launch(Dispatchers.IO) {
-            val isBookmarked = _bookmarks.value.any { it.title == word.title }
-            if (isBookmarked) {
-                repository.deleteWord(word)
-            } else {
-                repository.insertWord(word)
-            }
+            val isBookmarked = _bookmarks.value.any { it.title.equals(word.title, ignoreCase = true) }
+            repository.setBookmarkStatus(word.title, !isBookmarked)
         }
     }
 
     fun deleteWordsByTitles(titles: List<String>) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                repository.deleteWordsByTitles(titles)
+                repository.removeBookmarksByTitles(titles)
             } catch (e: Exception) {
                 // Log error
             }

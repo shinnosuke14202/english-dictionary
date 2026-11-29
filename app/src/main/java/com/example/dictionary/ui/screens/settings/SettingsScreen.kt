@@ -38,6 +38,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -55,6 +56,10 @@ fun SettingsScreen(navController: NavHostController) {
     var showClearHistoryDialog by remember { mutableStateOf(false) }
     var showResetProgressDialog by remember { mutableStateOf(false) }
     var showBatchSizeMenu by remember { mutableStateOf(false) }
+
+    var isCheckingUpdate by remember { mutableStateOf(false) }
+    var updateDialogInfo by remember { mutableStateOf<com.example.dictionary.utils.UpdateInfo?>(null) }
+    var showUpToDateDialog by remember { mutableStateOf(false) }
 
     // Launcher for Android 13+ Notification Permission
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -115,6 +120,45 @@ fun SettingsScreen(navController: NavHostController) {
             },
             dismissButton = {
                 TextButton(onClick = { showResetProgressDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (updateDialogInfo != null) {
+        val info = updateDialogInfo!!
+        AlertDialog(
+            onDismissRequest = { updateDialogInfo = null },
+            title = { Text("New Version Available! 🎉") },
+            text = {
+                Column {
+                    Text("Version ${info.versionTag} is available on GitHub Releases.", fontWeight = FontWeight.SemiBold)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("Release notes:\n${info.releaseNotes}", style = MaterialTheme.typography.bodyMedium)
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        com.example.dictionary.utils.AppUpdateManager.openDownloadUrl(context, info.downloadUrl)
+                        updateDialogInfo = null
+                    }
+                ) {
+                    Text("Download APK")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { updateDialogInfo = null }) { Text("Later") }
+            }
+        )
+    }
+
+    if (showUpToDateDialog) {
+        AlertDialog(
+            onDismissRequest = { showUpToDateDialog = false },
+            title = { Text("App Up to Date") },
+            text = { Text("You are using the latest version (${com.example.dictionary.utils.AppUpdateManager.CURRENT_VERSION_TAG}).") },
+            confirmButton = {
+                TextButton(onClick = { showUpToDateDialog = false }) { Text("OK") }
             }
         )
     }
@@ -462,8 +506,41 @@ fun SettingsScreen(navController: NavHostController) {
 
             AppCard {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text("English Dictionary", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Text("Version 1.2 (Build 3)", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text("English Dictionary", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Text("Version ${com.example.dictionary.utils.AppUpdateManager.CURRENT_VERSION_TAG}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                        }
+
+                        if (isCheckingUpdate) {
+                            CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                        } else {
+                            TextButton(
+                                onClick = {
+                                    isCheckingUpdate = true
+                                    CoroutineScope(Dispatchers.IO).launch {
+                                        val info = com.example.dictionary.utils.AppUpdateManager.checkForUpdates()
+                                        withContext(Dispatchers.Main) {
+                                            isCheckingUpdate = false
+                                            if (info != null && info.isUpdateAvailable) {
+                                                updateDialogInfo = info
+                                            } else {
+                                                showUpToDateDialog = true
+                                            }
+                                        }
+                                    }
+                                }
+                            ) {
+                                Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Check for Updates")
+                            }
+                        }
+                    }
                 }
             }
 

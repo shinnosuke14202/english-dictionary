@@ -38,7 +38,10 @@ fun BookmarkScreen(navController: NavHostController) {
         factory = WordViewModelFactory(dictionarySite, wordRepository)
     )
 
-    val bookmarks by viewModel.bookmarks.collectAsState()
+    val bookmarksRaw by viewModel.bookmarks.collectAsState()
+    val uniqueBookmarks = remember(bookmarksRaw) {
+        bookmarksRaw.distinctBy { it.title.lowercase() }
+    }
     var selectedTitles by remember { mutableStateOf(setOf<String>()) }
     val isSelectionMode = selectedTitles.isNotEmpty()
 
@@ -75,23 +78,12 @@ fun BookmarkScreen(navController: NavHostController) {
                 .statusBarsPadding()
         ) {
             if (!isSelectionMode) {
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = "Bookmarks",
-                    style = MaterialTheme.typography.displayLarge,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = "Your saved words for quick review",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                )
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(12.dp))
             } else {
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
-            if (bookmarks.isEmpty()) {
+            if (uniqueBookmarks.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text("No bookmarked words yet", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
                 }
@@ -100,7 +92,7 @@ fun BookmarkScreen(navController: NavHostController) {
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    items(bookmarks) { word ->
+                    items(uniqueBookmarks) { word ->
                         val isSelected = selectedTitles.contains(word.title)
                         
                         AppCard(

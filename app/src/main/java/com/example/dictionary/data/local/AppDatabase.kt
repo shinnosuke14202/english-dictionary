@@ -11,7 +11,7 @@ import com.example.dictionary.model.Word
 import com.example.dictionary.model.Flashcard
 import com.example.dictionary.utils.Converters
 
-@Database(entities = [Word::class, Flashcard::class], version = 5, exportSchema = false)
+@Database(entities = [Word::class, Flashcard::class], version = 6, exportSchema = false)
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun wordDao(): WordDao
