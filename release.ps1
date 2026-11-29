@@ -3,57 +3,74 @@ param(
     [string]$Version = "1.3.2",
 
     [Parameter(Mandatory=$false)]
-    [string]$Notes = "Fixed UI bugs and improved dictionary features."
+    [string]$Notes = "Fixed UI bugs and updated dictionary features."
 )
+
+$ErrorActionPreference = "Stop"
 
 Write-Host "========================================" -ForegroundColor Cyan
 Write-Host "🚀 Lexicon Auto Build & Release Script" -ForegroundColor Cyan
 Write-Host "Target Version: v$Version" -ForegroundColor Yellow
 Write-Host "========================================" -ForegroundColor Cyan
 
-$VersionTag = "v$Version"
+$VersionTag = if ($Version.StartsWith("v")) { $Version } else { "v$Version" }
+$VersionNum = $VersionTag.TrimStart("v")
 
 # 1. Update AppUpdateManager.kt
 $UpdateManagerFile = "app/src/main/java/com/example/dictionary/utils/AppUpdateManager.kt"
 if (Test-Path $UpdateManagerFile) {
-    (Get-Content $UpdateManagerFile) -replace 'const val CURRENT_VERSION_TAG = "v.*"', "const val CURRENT_VERSION_TAG = ""$VersionTag""" | Set-Content $UpdateManagerFile
+    $content = Get-Content $UpdateManagerFile -Raw
+    $content = $content -replace 'const val CURRENT_VERSION_TAG = "v.*"', "const val CURRENT_VERSION_TAG = ""$VersionTag"""
+    Set-Content -Path $UpdateManagerFile -Value $content -NoNewline
+    Write-Host "✅ Updated $UpdateManagerFile to $VersionTag" -ForegroundColor Green
 }
 
 # 2. Update build.gradle.kts
 $GradleFile = "app/build.gradle.kts"
 if (Test-Path $GradleFile) {
-    (Get-Content $GradleFile) -replace 'versionName = ".*"', "versionName = ""$Version""" | Set-Content $GradleFile
+    $content = Get-Content $GradleFile -Raw
+    $content = $content -replace 'versionName = ".*"', "versionName = ""$VersionNum"""
+    Set-Content -Path $GradleFile -Value $content -NoNewline
+    Write-Host "✅ Updated $GradleFile to $VersionNum" -ForegroundColor Green
 }
 
-Write-Host "✅ Updated version tags to $VersionTag in source code." -ForegroundColor Green
-
-# 3. Build APK
-Write-Host "🔨 Building APK via Gradle..." -ForegroundColor Yellow
-./gradlew :app:assembleDebug
+# 3. Build APK with gradlew.bat (Windows Native)
+Write-Host "🔨 Building Debug APK via gradlew.bat..." -ForegroundColor Yellow
+cmd.exe /c "gradlew.bat :app:assembleDebug"
 
 if ($LASTEXITCODE -ne 0) {
-    Write-Host "❌ Build failed! Aborting release." -ForegroundColor Red
+    Write-Host "❌ Gradle build failed!" -ForegroundColor Red
     exit $LASTEXITCODE
 }
 
-# 4. Prepare APK Output
-$ApkPath = "app/build/outputs/apk/debug/app-debug.apk"
-$TargetApk = "app/build/outputs/apk/debug/dictionary.apk"
-if (Test-Path $ApkPath) {
-    Copy-Item -Path $ApkPath -Destination $TargetApk -Force
+# 4. Copy and verify dictionary.apk
+$ApkSource = "app/build/outputs/apk/debug/app-debug.apk"
+$ApkTarget = "app/build/outputs/apk/debug/dictionary.apk"
+
+if (Test-Path $ApkSource) {
+    Copy-Item -Path $ApkSource -Destination $ApkTarget -Force
+    Write-Host "✅ APK Built Successfully: $ApkTarget" -ForegroundColor Green
+} else {
+    Write-Host "❌ Could not find output APK at $ApkSource" -ForegroundColor Red
+    exit 1
 }
 
-Write-Host "✅ APK Built Successfully: $TargetApk" -ForegroundColor Green
-
-# 5. Git Commit, Tag & Push
-Write-Host "📦 Creating Git Tag $VersionTag..." -ForegroundColor Yellow
+# 5. Git Commit & Push Tag
+Write-Host "📦 Committing and Tagging $VersionTag in Git..." -ForegroundColor Yellow
 git add .
 git commit -m "release: $VersionTag - $Notes"
 git tag -a $VersionTag -m "Release $VersionTag - $Notes"
 git push origin main --tags
 
+# 6. Check if GitHub CLI (gh) is installed to upload release directly
+if (Get-Command gh -ErrorAction SilentlyContinue) {
+    Write-Host "🚀 Uploading $VersionTag release to GitHub via gh CLI..." -ForegroundColor Yellow
+    gh release create $VersionTag $ApkTarget --title "$VersionTag" --notes "$Notes" --clobber
+    Write-Host "🎉 Release $VersionTag & dictionary.apk uploaded successfully!" -ForegroundColor Green
+} else {
+    Write-Host "🎉 Git Tag $VersionTag pushed! GitHub Actions will create the release and upload dictionary.apk." -ForegroundColor Green
+}
+
 Write-Host "========================================" -ForegroundColor Cyan
-Write-Host "🎉 Success! Pushed tag $VersionTag to GitHub." -ForegroundColor Green
-Write-Host "GitHub Actions will build and publish dictionary.apk automatically to:" -ForegroundColor Green
-Write-Host "https://github.com/shinnosuke14202/english-dictionary/releases" -ForegroundColor Yellow
+Write-Host "View Release: https://github.com/shinnosuke14202/english-dictionary/releases" -ForegroundColor Yellow
 Write-Host "========================================" -ForegroundColor Cyan
