@@ -48,14 +48,14 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 # 4. Copy and verify dictionary.apk
-$ApkSource = "app/build/outputs/apk/debug/app-debug.apk"
-$ApkTarget = "app/build/outputs/apk/debug/dictionary.apk"
+$SourcePath = "app/build/outputs/apk/debug/app-debug.apk"
+$TargetPath = "app/build/outputs/apk/debug/dictionary.apk"
 
-if (Test-Path $ApkSource) {
-    Copy-Item -Path $ApkSource -Destination $ApkTarget -Force
-    Write-Host "✅ APK Built Successfully: $ApkTarget" -ForegroundColor Green
+if (Test-Path -Path $SourcePath) {
+    Copy-Item -Path $SourcePath -Destination $TargetPath -Force
+    Write-Host "✅ APK Built Successfully at $TargetPath" -ForegroundColor Green
 } else {
-    Write-Host "❌ Could not find output APK at $ApkSource" -ForegroundColor Red
+    Write-Host "❌ Could not find output APK at $SourcePath" -ForegroundColor Red
     exit 1
 }
 
@@ -69,14 +69,14 @@ git push origin main --tags -f
 # 6. Upload directly via GitHub CLI (gh) if installed
 if (Get-Command gh -ErrorAction SilentlyContinue) {
     Write-Host "🚀 Publishing $VersionTag release & dictionary.apk to GitHub via gh CLI..." -ForegroundColor Yellow
-    gh release create $VersionTag $ApkTarget --title "$VersionTag" --notes "$Notes"
+    gh release create $VersionTag $TargetPath --title "$VersionTag" --notes "$Notes"
     if ($LASTEXITCODE -ne 0) {
-        gh release upload $VersionTag $ApkTarget --clobber
+        gh release upload $VersionTag $TargetPath --clobber
     }
     Write-Host "🎉 Release $VersionTag & dictionary.apk uploaded successfully!" -ForegroundColor Green
 } else {
     Write-Host "🎉 Git Tag $VersionTag pushed!" -ForegroundColor Green
-    Write-Host "👉 Local APK Location: $ApkTarget" -ForegroundColor Yellow
+    Write-Host "👉 Local APK Location: $TargetPath" -ForegroundColor Yellow
 }
 
 Write-Host "========================================" -ForegroundColor Cyan
