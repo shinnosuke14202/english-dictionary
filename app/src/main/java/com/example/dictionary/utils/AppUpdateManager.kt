@@ -17,7 +17,7 @@ data class UpdateInfo(
 )
 
 object AppUpdateManager {
-    const val CURRENT_VERSION_TAG = "v1.2.0"
+    const val CURRENT_VERSION_TAG = "v1.3.2"
     private const val GITHUB_RELEASES_API = "https://api.github.com/repos/shinnosuke14202/english-dictionary/releases/latest"
     private val webClient = OKHttpWebClient()
 
