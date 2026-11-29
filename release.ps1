@@ -6,7 +6,7 @@ param(
     [string]$Notes = "Fixed UI bugs and updated dictionary features."
 )
 
-$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Continue"
 
 Write-Host "========================================" -ForegroundColor Cyan
 Write-Host "🚀 Lexicon Auto Build & Release Script" -ForegroundColor Cyan
@@ -22,7 +22,7 @@ if (Test-Path $UpdateManagerFile) {
     $content = Get-Content $UpdateManagerFile -Raw
     $content = $content -replace 'const val CURRENT_VERSION_TAG = "v.*"', "const val CURRENT_VERSION_TAG = ""$VersionTag"""
     Set-Content -Path $UpdateManagerFile -Value $content -NoNewline
-    Write-Host "✅ Updated $UpdateManagerFile to $VersionTag" -ForegroundColor Green
+    Write-Host "✅ Updated AppUpdateManager.kt to $VersionTag" -ForegroundColor Green
 }
 
 # 2. Update build.gradle.kts
@@ -31,7 +31,7 @@ if (Test-Path $GradleFile) {
     $content = Get-Content $GradleFile -Raw
     $content = $content -replace 'versionName = ".*"', "versionName = ""$VersionNum"""
     Set-Content -Path $GradleFile -Value $content -NoNewline
-    Write-Host "✅ Updated $GradleFile to $VersionNum" -ForegroundColor Green
+    Write-Host "✅ Updated build.gradle.kts to $VersionNum" -ForegroundColor Green
 }
 
 # 3. Build APK with gradlew.bat (Windows Native)
@@ -55,14 +55,14 @@ if (Test-Path $ApkSource) {
     exit 1
 }
 
-# 5. Git Commit & Push Tag
+# 5. Git Commit, Tag & Push
 Write-Host "📦 Committing and Tagging $VersionTag in Git..." -ForegroundColor Yellow
 git add .
 git commit -m "release: $VersionTag - $Notes"
-git tag -a $VersionTag -m "Release $VersionTag - $Notes"
-git push origin main --tags
+git tag -f -a $VersionTag -m "Release $VersionTag - $Notes"
+git push origin main --tags -f
 
-# 6. Check if GitHub CLI (gh) is installed to upload release directly
+# 6. Upload directly via GitHub CLI (gh) if installed
 if (Get-Command gh -ErrorAction SilentlyContinue) {
     Write-Host "🚀 Uploading $VersionTag release to GitHub via gh CLI..." -ForegroundColor Yellow
     gh release create $VersionTag $ApkTarget --title "$VersionTag" --notes "$Notes" --clobber
