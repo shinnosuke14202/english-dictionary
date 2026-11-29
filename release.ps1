@@ -64,11 +64,13 @@ git push origin main --tags -f
 
 # 6. Upload directly via GitHub CLI (gh) if installed
 if (Get-Command gh -ErrorAction SilentlyContinue) {
-    Write-Host "🚀 Uploading $VersionTag release to GitHub via gh CLI..." -ForegroundColor Yellow
+    Write-Host "🚀 Uploading $VersionTag release & dictionary.apk directly via gh CLI..." -ForegroundColor Yellow
     gh release create $VersionTag $ApkTarget --title "$VersionTag" --notes "$Notes" --clobber
     Write-Host "🎉 Release $VersionTag & dictionary.apk uploaded successfully!" -ForegroundColor Green
 } else {
-    Write-Host "🎉 Git Tag $VersionTag pushed! GitHub Actions will create the release and upload dictionary.apk." -ForegroundColor Green
+    Write-Host "🎉 Git Tag $VersionTag pushed!" -ForegroundColor Green
+    Write-Host "👉 Local APK Location: $ApkTarget" -ForegroundColor Yellow
+    Write-Host "👉 Install GitHub CLI ('winget install --id GitHub.cli') for 1-click instant direct upload." -ForegroundColor Yellow
 }
 
 Write-Host "========================================" -ForegroundColor Cyan
